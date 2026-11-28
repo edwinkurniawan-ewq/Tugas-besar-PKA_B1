@@ -440,21 +440,82 @@ COLOR_TILE_LIGHT = (50, 65, 90)
 COLOR_TSARITSA = (150, 230, 255)
 COLOR_GNOSIS = (70, 150, 170)
 COLOR_TEXT = (220, 230, 240)
-COLOR_BTN = (45, 80, 120)
-COLOR_BTN_HOVER = (60, 105, 155)
-COLOR_BTN_SELECTED = (35, 130, 145)
+COLOR_BTN = (48, 128, 178)
+COLOR_BTN_HOVER = (78, 172, 224)
+COLOR_BTN_SELECTED = (32, 152, 198)
 COLOR_BTN_HINT = (40, 120, 140)
 COLOR_BTN_HINT_HOVER = (60, 155, 180)
 COLOR_BTN_DISABLED = (45, 50, 60)
 COLOR_DANGER = (180, 50, 50)
 COLOR_SUCCESS = (90, 220, 130)
 
-font_title = pygame.font.SysFont("cambria", 32, bold=True)
-font_vn_name = pygame.font.SysFont("cambria", 26, bold=True)
-font_subtitle = pygame.font.SysFont("cambria", 22, bold=True)
-font_text = pygame.font.SysFont("cambria", 18)
-font_small = pygame.font.SysFont("cambria", 15)
-font_tiny = pygame.font.SysFont("cambria", 13)
+def _load_game_font(size, bold=False, fallback_family="cambria"):
+    asset_dir = os.path.join(base_path, asset_folder)
+    font_candidates = [
+        os.path.join(asset_dir, "hywenhei_Genshin.ttf"),
+        os.path.join(base_path, "hywenhei_Genshin.ttf"),
+    ]
+    if os.path.isdir(asset_dir):
+        for fname in sorted(os.listdir(asset_dir)):
+            lower = fname.lower()
+            if lower.endswith(".ttf") and ("wenhei" in lower or "genshin" in lower or "hy" in lower):
+                font_candidates.append(os.path.join(asset_dir, fname))
+        for fname in sorted(os.listdir(asset_dir)):
+            if fname.lower().endswith(".ttf"):
+                font_candidates.append(os.path.join(asset_dir, fname))
+
+    seen = set()
+    for f_path in font_candidates:
+        norm = os.path.abspath(f_path)
+        if norm in seen:
+            continue
+        seen.add(norm)
+        if os.path.isfile(norm):
+            try:
+                f_obj = pygame.font.Font(norm, size)
+                f_obj.set_bold(bold)
+                if size == 32:
+                    print(f"[FONT] Loaded '{norm}' (size={size})")
+                return f_obj
+            except Exception as exc:
+                if size == 32:
+                    print(f"[FONT] Failed '{norm}': {exc}")
+
+    matched = pygame.font.match_font(["hywenhei", "zh-cn", fallback_family])
+    if matched:
+        f_obj = pygame.font.Font(matched, size)
+        f_obj.set_bold(bold)
+        if size == 32:
+            print(f"[FONT] Matched system font '{matched}'")
+        return f_obj
+    if size == 32:
+        print(f"[FONT] Using fallback SysFont '{fallback_family}' (asset_dir='{asset_dir}')")
+    return pygame.font.SysFont(fallback_family, size, bold=bold)
+
+
+font_title = _load_game_font(32, bold=True)
+font_vn_name = _load_game_font(26, bold=True)
+font_subtitle = _load_game_font(22, bold=True)
+font_text = _load_game_font(18, bold=False)
+font_small = _load_game_font(15, bold=False)
+font_tiny = _load_game_font(13, bold=False)
+font_btn = _load_game_font(16, bold=False)
+font_btn_small = _load_game_font(14, bold=False)
+
+
+def render_outlined_text(font_obj, text, text_color, outline_color=(0, 0, 0), outline_px=2):
+    base_surf = font_obj.render(text, True, text_color)
+    w, h = base_surf.get_size()
+    out_surf = pygame.Surface((w + outline_px * 2, h + outline_px * 2), pygame.SRCALPHA)
+    for dx in range(-outline_px, outline_px + 1):
+        for dy in range(-outline_px, outline_px + 1):
+            if dx == 0 and dy == 0:
+                continue
+            if dx * dx + dy * dy <= outline_px * outline_px + 1:
+                edge_s = font_obj.render(text, True, outline_color)
+                out_surf.blit(edge_s, (outline_px + dx, outline_px + dy))
+    out_surf.blit(base_surf, (outline_px, outline_px))
+    return out_surf
 
 
 def draw_state_background(surface, state_key, dark_overlay_alpha=85):
@@ -786,23 +847,14 @@ class GameGUI:
     def draw_skip_button(self):
         w = screen.get_width()
         self.btn_skip_vn_rect = pygame.Rect(w - 150, 25, 115, 38)
-        mouse_pos = pygame.mouse.get_pos()
-        is_hover = self.btn_skip_vn_rect.collidepoint(mouse_pos)
-
-        btn_surf = pygame.Surface((self.btn_skip_vn_rect.width, self.btn_skip_vn_rect.height), pygame.SRCALPHA)
-        bg_alpha = 225 if is_hover else 175
-        fill_col = (60, 105, 155, bg_alpha) if is_hover else (25, 40, 65, bg_alpha)
-        btn_surf.fill(fill_col)
-        screen.blit(btn_surf, self.btn_skip_vn_rect.topleft)
-
-        pygame.draw.rect(screen, COLOR_TSARITSA, self.btn_skip_vn_rect, 2, border_radius=8)
-        txt_surf = font_small.render("Skip >>", True, COLOR_TEXT)
-        screen.blit(
-            txt_surf,
-            (
-                self.btn_skip_vn_rect.x + (self.btn_skip_vn_rect.width - txt_surf.get_width()) // 2,
-                self.btn_skip_vn_rect.y + (self.btn_skip_vn_rect.height - txt_surf.get_height()) // 2,
-            ),
+        self.draw_button(
+            self.btn_skip_vn_rect,
+            "Skip",
+            custom_color=(28, 52, 85),
+            custom_hover=(55, 105, 155),
+            small_font=True,
+            icon_kind="skip",
+            alpha_scale=0.58,
         )
 
     def draw_solo_victory_fade(self):
@@ -823,17 +875,31 @@ class GameGUI:
         speaker, expression, text = self.solo_victory_dialogues[self.solo_victory_idx]
         self.draw_character(speaker, expression)
 
-        name_rect = pygame.Rect(50, h - 200, 200, 40)
-        pygame.draw.rect(screen, COLOR_BTN, name_rect, border_radius=10)
-        pygame.draw.rect(screen, COLOR_TSARITSA, name_rect, 2, border_radius=10)
+        is_phanes_speaker = (speaker == "Phanes")
+        if is_phanes_speaker:
+            name_fill = (195, 148, 32, 175)
+            name_border = (255, 215, 95, 235)
+            box_fill = (62, 46, 12, 165)
+            box_border = (245, 198, 72, 215)
+        else:
+            name_fill = (95, 195, 235, 175)
+            name_border = (195, 245, 255, 235)
+            box_fill = (18, 56, 78, 165)
+            box_border = (155, 232, 255, 215)
 
-        name_surf = font_vn_name.render(speaker, True, COLOR_TEXT)
+        name_rect = pygame.Rect(50, h - 200, 200, 40)
+        name_box_surf = pygame.Surface((name_rect.width, name_rect.height), pygame.SRCALPHA)
+        pygame.draw.rect(name_box_surf, name_fill, name_box_surf.get_rect(), border_radius=10)
+        pygame.draw.rect(name_box_surf, name_border, name_box_surf.get_rect(), 2, border_radius=10)
+        screen.blit(name_box_surf, name_rect.topleft)
+
+        name_surf = font_vn_name.render(speaker, True, (255, 255, 255))
         screen.blit(name_surf, (name_rect.x + 20, name_rect.y + 5))
 
         tb_surface = pygame.Surface((w - 100, 130), pygame.SRCALPHA)
-        tb_surface.fill((10, 15, 25, 210))
+        tb_surface.fill(box_fill)
+        pygame.draw.rect(tb_surface, box_border, tb_surface.get_rect(), 2, border_radius=8)
         screen.blit(tb_surface, (50, h - 150))
-        pygame.draw.rect(screen, COLOR_TILE_LIGHT, (50, h - 150, w - 100, 130), 2)
 
         words = text.split(' ')
         lines = []
@@ -850,8 +916,11 @@ class GameGUI:
             text_surf = font_text.render(line, True, COLOR_TEXT)
             screen.blit(text_surf, (70, h - 130 + (i * 25)))
 
-        hint = font_text.render("[Klik / Tekan Spasi untuk lanjut...]", True, COLOR_TILE_LIGHT)
-        screen.blit(hint, (w - 350, h - 40))
+        hint_base = font_text.render("[Klik / Tekan Spasi untuk lanjut]", True, (255, 255, 255))
+        hint = pygame.Surface(hint_base.get_size(), pygame.SRCALPHA)
+        hint.blit(hint_base, (0, 0))
+        hint.fill((255, 255, 255, 165), special_flags=pygame.BLEND_RGBA_MULT)
+        screen.blit(hint, (w - 50 - 16 - hint.get_width(), h - 20 - 10 - hint.get_height()))
 
         self.draw_skip_button()
 
@@ -894,17 +963,31 @@ class GameGUI:
         speaker, expression, text = self.dialogues[self.dialogue_idx]
         self.draw_character(speaker, expression)
         
+        is_phanes_speaker = (speaker == "Phanes")
+        if is_phanes_speaker:
+            name_fill = (195, 148, 32, 175)
+            name_border = (255, 215, 95, 235)
+            box_fill = (62, 46, 12, 165)
+            box_border = (245, 198, 72, 215)
+        else:
+            name_fill = (95, 195, 235, 175)
+            name_border = (195, 245, 255, 235)
+            box_fill = (18, 56, 78, 165)
+            box_border = (155, 232, 255, 215)
+
         name_rect = pygame.Rect(50, h - 200, 200, 40)
-        pygame.draw.rect(screen, COLOR_BTN, name_rect, border_radius=10)
-        pygame.draw.rect(screen, COLOR_TSARITSA, name_rect, 2, border_radius=10)
+        name_box_surf = pygame.Surface((name_rect.width, name_rect.height), pygame.SRCALPHA)
+        pygame.draw.rect(name_box_surf, name_fill, name_box_surf.get_rect(), border_radius=10)
+        pygame.draw.rect(name_box_surf, name_border, name_box_surf.get_rect(), 2, border_radius=10)
+        screen.blit(name_box_surf, name_rect.topleft)
         
-        name_surf = font_vn_name.render(speaker, True, COLOR_TEXT)
+        name_surf = font_vn_name.render(speaker, True, (255, 255, 255))
         screen.blit(name_surf, (name_rect.x + 20, name_rect.y + 5))
 
         tb_surface = pygame.Surface((w - 100, 130), pygame.SRCALPHA)
-        tb_surface.fill((10, 15, 25, 210))
+        tb_surface.fill(box_fill)
+        pygame.draw.rect(tb_surface, box_border, tb_surface.get_rect(), 2, border_radius=8)
         screen.blit(tb_surface, (50, h - 150))
-        pygame.draw.rect(screen, COLOR_TILE_LIGHT, (50, h - 150, w - 100, 130), 2)
         
         words = text.split(' ')
         lines = []
@@ -921,8 +1004,11 @@ class GameGUI:
             text_surf = font_text.render(line, True, COLOR_TEXT)
             screen.blit(text_surf, (70, h - 130 + (i * 25)))
 
-        hint = font_text.render("[Klik / Tekan Spasi untuk lanjut...]", True, COLOR_TILE_LIGHT)
-        screen.blit(hint, (w - 350, h - 40))
+        hint_base = font_text.render("[Klik / Tekan Spasi untuk lanjut]", True, (255, 255, 255))
+        hint = pygame.Surface(hint_base.get_size(), pygame.SRCALPHA)
+        hint.blit(hint_base, (0, 0))
+        hint.fill((255, 255, 255, 165), special_flags=pygame.BLEND_RGBA_MULT)
+        screen.blit(hint, (w - 50 - 16 - hint.get_width(), h - 20 - 10 - hint.get_height()))
 
         self.draw_skip_button()
 
@@ -959,8 +1045,8 @@ class GameGUI:
         if p_img:
             scaled_p = pygame.transform.smoothscale(p_img, (180, 160))
             screen.blit(scaled_p, (20, 20))
-            lbl_p = font_text.render("Phanes", True, COLOR_DANGER)
-            screen.blit(lbl_p, (20, 185))
+            lbl_p = render_outlined_text(font_text, "Phanes", (255, 95, 95), (0, 0, 0), outline_px=2)
+            screen.blit(lbl_p, (18, 183))
 
         # 2. Tsaritsa
         if tsaritsa_expr:
@@ -979,8 +1065,271 @@ class GameGUI:
                     lbl_y = h - 60
                 
                 screen.blit(scaled_t, (t_x, t_y))
-                lbl_t = font_text.render("Tsaritsa", True, COLOR_TSARITSA)
-                screen.blit(lbl_t, (lbl_x, lbl_y))
+                lbl_t = render_outlined_text(font_text, "Tsaritsa", COLOR_TSARITSA, (0, 0, 0), outline_px=2)
+                screen.blit(lbl_t, (lbl_x - 2, lbl_y - 2))
+
+    def _build_glossy_button_surface(
+        self,
+        width,
+        height,
+        base_color,
+        hover_color,
+        border_color,
+        is_hovered,
+        is_pressed,
+        disabled,
+        selected,
+        pulse_val,
+        alpha_scale=1.0,
+        orbit_color=None,
+    ):
+        w = max(12, int(width))
+        h = max(12, int(height))
+        pad = 10
+        surf_w = w + pad * 2
+        surf_h = h + pad * 2
+        out = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
+
+        shadow_offset_y = 2 if is_pressed else (5 if is_hovered else 4)
+        shadow_offset_x = 1 if is_pressed else 0
+        radius = min(14, h // 2)
+
+        # 1. Drop shadow & offset press
+        if not disabled:
+            shadow_alpha = 70 if is_pressed else (115 if is_hovered else 95)
+            shadow_rect = pygame.Rect(pad + shadow_offset_x, pad + shadow_offset_y, w, h)
+            shadow_layer = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
+            pygame.draw.rect(shadow_layer, (4, 10, 20, shadow_alpha), shadow_rect, border_radius=radius)
+            out.blit(shadow_layer, (0, 0))
+
+        bx = pad + (2 if is_pressed else 0)
+        by = pad + (3 if is_pressed else 0)
+        btn_rect = pygame.Rect(bx, by, w, h)
+
+        # 2. Glowing / neon outer border (hover, selected, or subtle pulse)
+        if not disabled and (is_hovered or selected or pulse_val > 0.05):
+            glow_strength = 1.0 if is_hovered else (0.75 if selected else pulse_val * 0.6)
+            for layer_i, expand in enumerate([6, 3]):
+                glow_rect = btn_rect.inflate(expand * 2, expand * 2)
+                glow_alpha = int((26 if layer_i == 0 else 52) * glow_strength)
+                glow_surf = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
+                pygame.draw.rect(
+                    glow_surf,
+                    (border_color[0], border_color[1], border_color[2], glow_alpha),
+                    glow_rect,
+                    border_radius=radius + expand,
+                )
+                out.blit(glow_surf, (0, 0))
+
+        # 3. Vertical glossy ice-blue gradient + glassmorphism highlight
+        body_surf = pygame.Surface((w, h), pygame.SRCALPHA)
+        if disabled:
+            top_c = (54, 70, 88)
+            bot_c = (30, 42, 56)
+        else:
+            src_c = hover_color if is_hovered else base_color
+            top_c = (
+                min(255, int(src_c[0] * 1.35 + 62)),
+                min(255, int(src_c[1] * 1.25 + 82)),
+                min(255, int(src_c[2] * 1.15 + 88)),
+            )
+            bot_c = (
+                max(0, int(src_c[0] * 0.72 + 12)),
+                max(0, int(src_c[1] * 0.88 + 30)),
+                min(255, int(src_c[2] * 1.02 + 46)),
+            )
+
+        for y_row in range(h):
+            t = y_row / max(1, h - 1)
+            r_col = int(top_c[0] + (bot_c[0] - top_c[0]) * t)
+            g_col = int(top_c[1] + (bot_c[1] - top_c[1]) * t)
+            b_col = int(top_c[2] + (bot_c[2] - top_c[2]) * t)
+            a_col = 185 if disabled else (238 if is_hovered else 222)
+            pygame.draw.line(body_surf, (r_col, g_col, b_col, a_col), (0, y_row), (w - 1, y_row))
+
+        # Top glossy reflection band
+        gloss_h = max(6, int(h * 0.44))
+        gloss_surf = pygame.Surface((w - 6, gloss_h), pygame.SRCALPHA)
+        for gy_row in range(gloss_h):
+            gt = gy_row / max(1, gloss_h - 1)
+            g_alpha = int((95 if is_hovered else 72) * (1.0 - gt * 0.82)) if not disabled else 18
+            pygame.draw.line(gloss_surf, (235, 250, 255, g_alpha), (0, gy_row), (w - 7, gy_row))
+        body_surf.blit(gloss_surf, (3, 3))
+
+        # Mask body_surf to rounded rectangle (preserving RGB inside)
+        mask = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.rect(mask, (255, 255, 255, 255), (0, 0, w, h), border_radius=radius)
+        body_surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+
+        out.blit(body_surf, (bx, by))
+
+        # Crisp glossy border
+        if disabled:
+            b_col_final = (80, 90, 105, 150)
+            b_thick = 1
+        elif is_hovered or selected:
+            b_col_final = (225, 250, 255, 245)
+            b_thick = 2
+        else:
+            b_col_final = (border_color[0], border_color[1], border_color[2], 205)
+            b_thick = 2
+        pygame.draw.rect(out, b_col_final, btn_rect, b_thick, border_radius=radius)
+
+        # Travelling light going around the rounded button border on hover
+        if not disabled and is_hovered and orbit_color is not None:
+            orbit_layer = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
+            perimeter = 2.0 * (w + h)
+            speed_px_per_sec = 220.0
+            head_dist = (time.perf_counter() * speed_px_per_sec) % max(1.0, perimeter)
+            seg_len = max(26.0, perimeter * 0.22)
+            steps_count = 28
+
+            def point_on_rect_perimeter(dist_val):
+                d = dist_val % perimeter
+                if d < w:
+                    return bx + d, by
+                d -= w
+                if d < h:
+                    return bx + w, by + d
+                d -= h
+                if d < w:
+                    return bx + w - d, by + h
+                d -= w
+                return bx, by + h - d
+
+            for s_i in range(steps_count):
+                frac = s_i / max(1, steps_count - 1)
+                sample_d = head_dist - frac * seg_len
+                px, py = point_on_rect_perimeter(sample_d)
+                fade = (1.0 - frac) ** 1.6
+                a_outer = int(210 * fade)
+                a_core = int(250 * fade)
+                pygame.draw.circle(
+                    orbit_layer,
+                    (orbit_color[0], orbit_color[1], orbit_color[2], a_outer),
+                    (int(px), int(py)),
+                    5,
+                )
+                if orbit_color[0] >= 120 and orbit_color[1] < 80 and orbit_color[2] < 80:
+                    core_col = (210, 45, 55, a_core)
+                elif orbit_color[0] > 210:
+                    core_col = (255, 245, 190, a_core)
+                else:
+                    core_col = (210, 252, 255, a_core)
+                pygame.draw.circle(
+                    orbit_layer,
+                    core_col,
+                    (int(px), int(py)),
+                    2,
+                )
+
+            out.blit(orbit_layer, (0, 0))
+
+        # Side accent indicator on hover / selected
+        if not disabled and (is_hovered or selected) and h >= 22:
+            bar_h = max(12, h - 14)
+            bar_rect = pygame.Rect(bx + 5, by + (h - bar_h) // 2, 4, bar_h)
+            pygame.draw.rect(out, (255, 255, 255, 220), bar_rect, border_radius=2)
+
+        if alpha_scale < 0.999:
+            clamped = max(0.05, min(1.0, float(alpha_scale)))
+            alpha_mul = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
+            alpha_mul.fill((255, 255, 255, int(255 * clamped)))
+            out.blit(alpha_mul, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+        return out, pad
+
+    def _draw_avatar_icon(self, surface, cx, cy, color):
+        # Head circle + shoulder dome (matching 1st pic)
+        pygame.draw.circle(surface, color, (cx, cy - 4), 4)
+        pygame.draw.arc(surface, color, (cx - 7, cy + 1, 14, 11), 0.15, math.pi - 0.15, 2)
+        pygame.draw.line(surface, color, (cx - 6, cy + 6), (cx + 6, cy + 6), 2)
+
+    def _draw_ai_chip_icon(self, surface, cx, cy, color):
+        # IC chip with "AI" text + surrounding pins/nodes (matching 2nd pic)
+        box_w, box_h = 10, 10
+        bx = cx - box_w // 2
+        by = cy - box_h // 2
+        pygame.draw.rect(surface, color, (bx, by, box_w, box_h), 1, border_radius=2)
+        ai_surf = pygame.font.SysFont("arial", 6, bold=True).render("AI", True, color)
+        surface.blit(ai_surf, (cx - ai_surf.get_width() // 2, cy - ai_surf.get_height() // 2))
+        # Top & bottom pins with small nodes
+        for dx in (-3, 3):
+            pygame.draw.line(surface, color, (cx + dx, by), (cx + dx, by - 3), 1)
+            pygame.draw.circle(surface, color, (cx + dx, by - 4), 1)
+            pygame.draw.line(surface, color, (cx + dx, by + box_h), (cx + dx, by + box_h + 3), 1)
+            pygame.draw.circle(surface, color, (cx + dx, by + box_h + 4), 1)
+        # Left & right pins with small nodes
+        for dy in (-3, 3):
+            pygame.draw.line(surface, color, (bx, cy + dy), (bx - 3, cy + dy), 1)
+            pygame.draw.circle(surface, color, (bx - 4, cy + dy), 1)
+            pygame.draw.line(surface, color, (bx + box_w, cy + dy), (bx + box_w + 3, cy + dy), 1)
+            pygame.draw.circle(surface, color, (bx + box_w + 4, cy + dy), 1)
+
+    def _get_button_icon_width(self, kind):
+        if kind in ("solo_avatar", "hint", "shuffle", "reset", "back", "clash_swords", "level", "algo", "skip"):
+            return 22
+        if kind in ("player_vs_ai", "ai_vs_ai"):
+            return 34
+        return 0
+
+    def _draw_button_icon(self, surface, kind, left_x, cy, color):
+        if kind == "solo_avatar":
+            self._draw_avatar_icon(surface, left_x + 8, cy, color)
+        elif kind == "player_vs_ai":
+            self._draw_avatar_icon(surface, left_x + 7, cy, color)
+            self._draw_ai_chip_icon(surface, left_x + 22, cy, color)
+        elif kind == "ai_vs_ai":
+            self._draw_ai_chip_icon(surface, left_x + 8, cy, color)
+            self._draw_ai_chip_icon(surface, left_x + 23, cy, color)
+        elif kind == "hint":
+            # Light bulb glass + base + subtle rays
+            cx = left_x + 8
+            pygame.draw.circle(surface, color, (cx, cy - 2), 5, 2)
+            pygame.draw.rect(surface, color, (cx - 2, cy + 3, 5, 3), border_radius=1)
+            pygame.draw.line(surface, color, (cx - 2, cy + 7), (cx + 2, cy + 7), 1)
+            pygame.draw.line(surface, color, (cx, cy - 9), (cx, cy - 8), 1)
+            pygame.draw.line(surface, color, (cx - 7, cy - 6), (cx - 6, cy - 5), 1)
+            pygame.draw.line(surface, color, (cx + 7, cy - 6), (cx + 6, cy - 5), 1)
+        elif kind == "shuffle":
+            # Crossing shuffle arrows with arrowheads (matching 3rd pic)
+            cx = left_x + 8
+            pygame.draw.line(surface, color, (cx - 6, cy - 4), (cx + 6, cy + 4), 2)
+            pygame.draw.polygon(surface, color, [(cx + 7, cy + 5), (cx + 2, cy + 5), (cx + 5, cy + 1)])
+            pygame.draw.line(surface, color, (cx - 6, cy + 4), (cx + 6, cy - 4), 2)
+            pygame.draw.polygon(surface, color, [(cx + 7, cy - 5), (cx + 2, cy - 5), (cx + 5, cy - 1)])
+        elif kind == "reset":
+            # Counter-clockwise circular reset arrow (matching 4th pic)
+            cx = left_x + 8
+            pygame.draw.arc(surface, color, (cx - 6, cy - 6, 12, 12), 0.35, math.pi * 1.65, 2)
+            pygame.draw.polygon(surface, color, [(cx - 6, cy - 3), (cx - 2, cy - 7), (cx - 1, cy - 2)])
+        elif kind == "back":
+            # Left-pointing arrow
+            cx = left_x + 8
+            pygame.draw.line(surface, color, (cx + 6, cy), (cx - 5, cy), 2)
+            pygame.draw.polygon(surface, color, [(cx - 6, cy), (cx - 1, cy - 4), (cx - 1, cy + 4)])
+        elif kind == "clash_swords":
+            # Two crossed clashing swords (matching 5th pic)
+            cx = left_x + 8
+            # Sword 1: top-left blade to bottom-right hilt
+            pygame.draw.line(surface, color, (cx - 6, cy - 6), (cx + 4, cy + 4), 2)
+            pygame.draw.line(surface, color, (cx + 1, cy + 6), (cx + 6, cy + 1), 2)
+            pygame.draw.line(surface, color, (cx + 4, cy + 4), (cx + 7, cy + 7), 2)
+            # Sword 2: top-right blade to bottom-left hilt
+            pygame.draw.line(surface, color, (cx + 6, cy - 6), (cx - 4, cy + 4), 2)
+            pygame.draw.line(surface, color, (cx - 1, cy + 6), (cx - 6, cy + 1), 2)
+            pygame.draw.line(surface, color, (cx - 4, cy + 4), (cx - 7, cy + 7), 2)
+        elif kind == "level":
+            cx = left_x + 8
+            pygame.draw.polygon(surface, color, [(cx, cy - 7), (cx + 6, cy), (cx, cy + 7), (cx - 6, cy)])
+        elif kind == "algo":
+            cx = left_x + 8
+            pygame.draw.circle(surface, color, (cx, cy), 6, 2)
+            pygame.draw.circle(surface, color, (cx, cy), 2)
+        elif kind == "skip":
+            cx = left_x + 8
+            pygame.draw.polygon(surface, color, [(cx - 6, cy - 5), (cx, cy), (cx - 6, cy + 5)])
+            pygame.draw.polygon(surface, color, [(cx + 1, cy - 5), (cx + 7, cy), (cx + 1, cy + 5)])
 
     def draw_menu(self):
         draw_state_background(screen, "MENU", dark_overlay_alpha=85)
@@ -997,37 +1346,159 @@ class GameGUI:
         left_btn_x = w//2 - half_lbl - 60
         right_btn_x = w//2 + half_lbl + 20
         
-        pygame.draw.rect(screen, COLOR_BTN, (left_btn_x, 155, 40, 40), border_radius=5)
-        pygame.draw.rect(screen, COLOR_BTN, (right_btn_x, 155, 40, 40), border_radius=5)
-        screen.blit(font_title.render("<", True, COLOR_TEXT), (left_btn_x + 10, 155))
-        screen.blit(font_title.render(">", True, COLOR_TEXT), (right_btn_x + 10, 155))
+        self.draw_button(pygame.Rect(left_btn_x, 155, 40, 40), "<", small_font=False)
+        self.draw_button(pygame.Rect(right_btn_x, 155, 40, 40), ">", small_font=False)
 
-        buttons = ["1. Solo Player", "2. Solo vs Phanes (Balapan)", "3. Agent vs Agent (Benchmark)"]
-        for i, text in enumerate(buttons):
-            btn_surface = font_subtitle.render(text, True, COLOR_TEXT)
+        menu_items = [
+            ("Solo Player", "solo_avatar", "[1]"),
+            ("Solo vs Phanes (Balapan)", "player_vs_ai", "[2]"),
+            ("Agent vs Agent (Benchmark)", "ai_vs_ai", "[3]"),
+        ]
+        for i, (text, icon_kind, badge) in enumerate(menu_items):
             rect = pygame.Rect(w//2 - 175, 240 + i*70, 350, 50)
-            mouse_pos = pygame.mouse.get_pos()
-            color = COLOR_BTN_HOVER if rect.collidepoint(mouse_pos) else COLOR_BTN
-            pygame.draw.rect(screen, color, rect, border_radius=8)
-            screen.blit(btn_surface, (w//2 - btn_surface.get_width()//2, 250 + i*70))
+            self.draw_button(rect, text, icon_kind=icon_kind, badge=badge, orbit_color=(80, 245, 255))
 
-    def draw_button(self, rect, text, custom_color=None, custom_hover=None, disabled=False, selected=False, small_font=False):
+    def draw_button(
+        self,
+        rect,
+        text,
+        custom_color=None,
+        custom_hover=None,
+        disabled=False,
+        selected=False,
+        small_font=False,
+        icon_kind=None,
+        badge=None,
+        alpha_scale=1.0,
+        orbit_color=None,
+    ):
         mouse_pos = pygame.mouse.get_pos()
-        if disabled:
-            color = COLOR_BTN_DISABLED
-        elif selected:
-            color = COLOR_BTN_SELECTED
+        mouse_down = pygame.mouse.get_pressed()[0]
+        is_hovered = (not disabled) and rect.collidepoint(mouse_pos)
+        is_pressed = is_hovered and mouse_down
+
+        # 4. Hover & selection animation (smooth, non-flickering pulse)
+        key_seed = (rect.x * 31 + rect.y * 17 + rect.width * 7 + rect.height * 3) % 100
+        now_s = time.perf_counter()
+        pulse_val = 0.5 + 0.5 * math.sin(now_s * 1.4 + key_seed * 0.15)
+
+        if selected and not custom_color:
+            base_c = COLOR_BTN_SELECTED
         else:
             base_c = custom_color if custom_color else COLOR_BTN
-            hover_c = custom_hover if custom_hover else COLOR_BTN_HOVER
-            color = hover_c if rect.collidepoint(mouse_pos) else base_c
-        pygame.draw.rect(screen, color, rect, border_radius=5)
-        if (custom_color or selected) and not disabled:
-            pygame.draw.rect(screen, COLOR_TSARITSA, rect, 2 if selected else 1, border_radius=5)
-        txt_color = (130, 140, 150) if disabled else COLOR_TEXT
-        fnt = font_small if small_font else font_text
+        hover_c = custom_hover if custom_hover else COLOR_BTN_HOVER
+        border_c = COLOR_TSARITSA
+
+        # 3 & 5. Color hierarchy + white icons & keybind badges
+        if disabled:
+            txt_color = (155, 170, 185)
+            accent_color = (210, 220, 230)
+            badge_color = (130, 145, 160)
+        elif is_hovered or selected:
+            txt_color = (255, 255, 255)
+            accent_color = (255, 255, 255)
+            badge_color = (195, 248, 255)
+        else:
+            txt_color = (240, 248, 255)
+            accent_color = (255, 255, 255)
+            badge_color = (175, 232, 250)
+
+        fnt = font_btn_small if small_font else font_btn
+        fnt.set_bold(False)
+        press_dx = 2 if is_pressed else 0
+        press_dy = 3 if is_pressed else (-1 if is_hovered else 0)
+
+        surf, pad = self._build_glossy_button_surface(
+            rect.width,
+            rect.height,
+            base_c,
+            hover_c,
+            border_c,
+            is_hovered,
+            is_pressed,
+            disabled,
+            selected,
+            pulse_val,
+            alpha_scale=alpha_scale,
+            orbit_color=orbit_color,
+        )
+
+        if alpha_scale < 0.999:
+            clamped = max(0.05, min(1.0, float(alpha_scale)))
+            content_layer = pygame.Surface((rect.width + pad * 2, rect.height + pad * 2), pygame.SRCALPHA)
+            content_layer.blit(surf, (0, 0))
+            self._render_button_content(
+                content_layer,
+                pygame.Rect(pad, pad, rect.width, rect.height),
+                text,
+                fnt,
+                txt_color,
+                accent_color,
+                badge_color,
+                press_dx,
+                press_dy,
+                icon_kind,
+                badge,
+            )
+            alpha_mul = pygame.Surface(content_layer.get_size(), pygame.SRCALPHA)
+            alpha_mul.fill((255, 255, 255, int(255 * clamped)))
+            content_layer.blit(alpha_mul, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            screen.blit(content_layer, (rect.x - pad, rect.y - pad))
+            return
+
+        screen.blit(surf, (rect.x - pad, rect.y - pad))
+        self._render_button_content(
+            screen,
+            rect,
+            text,
+            fnt,
+            txt_color,
+            accent_color,
+            badge_color,
+            press_dx,
+            press_dy,
+            icon_kind,
+            badge,
+        )
+
+    def _render_button_content(
+        self,
+        target_surface,
+        rect,
+        text,
+        fnt,
+        txt_color,
+        accent_color,
+        badge_color,
+        press_dx,
+        press_dy,
+        icon_kind,
+        badge,
+    ):
         txt_surf = fnt.render(text, True, txt_color)
-        screen.blit(txt_surf, (rect.x + (rect.width - txt_surf.get_width())//2, rect.y + (rect.height - txt_surf.get_height())//2))
+        shadow_surf = fnt.render(text, True, (8, 22, 40))
+
+        icon_w = (self._get_button_icon_width(icon_kind) + 6) if icon_kind else 0
+        badge_surf = font_tiny.render(badge, True, badge_color) if badge else None
+        badge_w = (badge_surf.get_width() + 10) if badge_surf else 0
+
+        content_w = icon_w + txt_surf.get_width() + badge_w
+        start_x = rect.x + (rect.width - content_w) // 2 + press_dx
+        center_y = rect.y + rect.height // 2 + press_dy
+
+        if icon_kind:
+            self._draw_button_icon(target_surface, icon_kind, start_x, center_y, accent_color)
+            start_x += icon_w
+
+        text_x = start_x
+        text_y = center_y - txt_surf.get_height() // 2
+        target_surface.blit(shadow_surf, (text_x + 1, text_y + 1))
+        target_surface.blit(txt_surf, (text_x, text_y))
+
+        if badge_surf:
+            bx_badge = text_x + txt_surf.get_width() + 8
+            by_badge = center_y - badge_surf.get_height() // 2
+            target_surface.blit(badge_surf, (bx_badge, by_badge))
 
     def draw_grid(self, board_array, offset_x, offset_y, tile_size, highlight_cells=None):
         if highlight_cells is None:
@@ -1153,17 +1624,19 @@ class GameGUI:
             f"Bantuan Tsaritsa ({self.hints_left}/{self.max_hints})",
             custom_color=COLOR_BTN_HINT,
             custom_hover=COLOR_BTN_HINT_HOVER,
-            disabled=hint_disabled
+            disabled=hint_disabled,
+            icon_kind="hint",
+            badge="[H]"
         )
 
         self.btn_acak_rect = pygame.Rect(panel_x, h - 190, 250, 40)
-        self.draw_button(self.btn_acak_rect, "Acak Papan")
+        self.draw_button(self.btn_acak_rect, "Acak Papan", icon_kind="shuffle")
         
         self.btn_reset_rect = pygame.Rect(panel_x, h - 140, 250, 40)
-        self.draw_button(self.btn_reset_rect, "Reset Papan")
+        self.draw_button(self.btn_reset_rect, "Reset Papan", icon_kind="reset")
 
         self.btn_back_rect = pygame.Rect(panel_x, h - 90, 250, 40)
-        self.draw_button(self.btn_back_rect, "Kembali ke Menu Utama")
+        self.draw_button(self.btn_back_rect, "Kembali ke Menu Utama", icon_kind="back")
 
     def draw_clash_menu(self):
         draw_state_background(screen, "CLASH_MENU", dark_overlay_alpha=95)
@@ -1192,7 +1665,7 @@ class GameGUI:
         for i, (code, label) in enumerate(algos):
             r = pygame.Rect(col1_x, 170 + i*52, 310, 42)
             self.clash_btn_left_rects[code] = r
-            self.draw_button(r, label, selected=(self.clash_algo1 == code), small_font=True)
+            self.draw_button(r, label, selected=(self.clash_algo1 == code), small_font=True, icon_kind="algo", orbit_color=(255, 205, 65))
 
         # Kolom Kanan (Papan 2)
         col2_x = w//2 + 50
@@ -1203,7 +1676,7 @@ class GameGUI:
         for i, (code, label) in enumerate(algos):
             r = pygame.Rect(col2_x, 170 + i*52, 310, 42)
             self.clash_btn_right_rects[code] = r
-            self.draw_button(r, label, selected=(self.clash_algo2 == code), small_font=True)
+            self.draw_button(r, label, selected=(self.clash_algo2 == code), small_font=True, icon_kind="algo", orbit_color=(255, 205, 65))
 
         vs_lbl = font_title.render("VS", True, COLOR_TEXT)
         screen.blit(vs_lbl, (w//2 - vs_lbl.get_width()//2, 275))
@@ -1213,11 +1686,12 @@ class GameGUI:
             self.btn_start_clash_rect,
             f"Mulai Duel ({self.clash_algo1} vs {self.clash_algo2})",
             custom_color=COLOR_BTN_HINT,
-            custom_hover=COLOR_BTN_HINT_HOVER
+            custom_hover=COLOR_BTN_HINT_HOVER,
+            icon_kind="clash_swords"
         )
 
         self.btn_back_rect = pygame.Rect(w//2 - 175, h - 75, 350, 42)
-        self.draw_button(self.btn_back_rect, "Kembali ke Menu Utama")
+        self.draw_button(self.btn_back_rect, "Kembali ke Menu Utama", icon_kind="back")
 
     def draw_clash_play(self):
         draw_state_background(screen, "CLASH_PLAY", dark_overlay_alpha=110)
@@ -1296,19 +1770,21 @@ class GameGUI:
         self.draw_conflict_graph(graph2_rect, self.clash_conflict_hist2, COLOR_DANGER, f"Grafik Konflik {self.clash_algo2}")
 
         lines = self.message.split('\n')
+        msg_start_y = h - 102
         for i, line in enumerate(lines):
-            screen.blit(font_text.render(line, True, COLOR_TEXT), (220, h - 75 + (i*22)))
+            screen.blit(font_text.render(line, True, COLOR_TEXT), (220, msg_start_y + (i * 22)))
 
         self.btn_rematch_clash_rect = pygame.Rect(w - 540, h - 65, 240, 45)
         self.draw_button(
             self.btn_rematch_clash_rect,
             "Ulangi Duel (Acak Baru)",
             custom_color=COLOR_BTN_HINT,
-            custom_hover=COLOR_BTN_HINT_HOVER
+            custom_hover=COLOR_BTN_HINT_HOVER,
+            icon_kind="shuffle"
         )
 
         self.btn_back_rect = pygame.Rect(w - 280, h - 65, 240, 45)
-        self.draw_button(self.btn_back_rect, "Ganti Algoritma / Kembali")
+        self.draw_button(self.btn_back_rect, "Ganti Algoritma / Kembali", icon_kind="back")
 
     def draw_vs_menu(self):
         draw_state_background(screen, "VS_MENU", dark_overlay_alpha=95)
@@ -1328,10 +1804,10 @@ class GameGUI:
         for i, (lvl, code, label) in enumerate(levels):
             r = pygame.Rect(w//2 - 210, 175 + i*68, 420, 52)
             self.vs_btn_rects[(lvl, code)] = r
-            self.draw_button(r, label)
+            self.draw_button(r, label, icon_kind="level", orbit_color=(155, 18, 28))
 
         self.btn_back_rect = pygame.Rect(w//2 - 210, h - 95, 420, 50)
-        self.draw_button(self.btn_back_rect, "Kembali ke Menu")
+        self.draw_button(self.btn_back_rect, "Kembali ke Menu", icon_kind="back")
 
     def draw_vs_play(self):
         draw_state_background(screen, "VS_AGENT_PLAY", dark_overlay_alpha=110)
@@ -1378,11 +1854,13 @@ class GameGUI:
             f"Bantuan {self.active_algo} ({self.hints_left}/{self.max_hints})",
             custom_color=COLOR_BTN_HINT,
             custom_hover=COLOR_BTN_HINT_HOVER,
-            disabled=hint_disabled
+            disabled=hint_disabled,
+            icon_kind="hint",
+            badge="[H]"
         )
 
         btn_back = pygame.Rect(w - 280, h - 80, 250, 50)
-        self.draw_button(btn_back, "Menyerah / Kembali")
+        self.draw_button(btn_back, "Menyerah / Kembali", icon_kind="back")
         self.btn_back_rect = btn_back
 
     def handle_click(self, pos):
@@ -1584,6 +2062,17 @@ try:
                             game.state = "MENU"
                     elif game.state == "SOLO_VICTORY_VN":
                         game.advance_solo_victory_vn()
+                elif event.key == pygame.K_1 and game.state == "MENU":
+                    game.state = "SOLO"
+                    game.solo_victory_shown = False
+                    game.board = [random.randint(0, game.n - 1) for _ in range(game.n)]
+                    game.hints_left = game.max_hints
+                    game.last_hint_cells = []
+                    game.message = "Semua Gnosis telah diletakkan secara acak.\nGeser bidak di kolomnya masing-masing\nuntuk mencari posisi aman tanpa konflik."
+                elif event.key == pygame.K_2 and game.state == "MENU":
+                    game.state = "VS_MENU"
+                elif event.key == pygame.K_3 and game.state == "MENU":
+                    game.state = "CLASH_MENU"
                 elif event.key == pygame.K_h:
                     if game.state == "SOLO" or (game.state == "VS_AGENT_PLAY" and not game.vs_winner):
                         game.apply_tsaritsa_hint()
