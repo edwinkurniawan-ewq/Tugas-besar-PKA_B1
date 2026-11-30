@@ -873,7 +873,7 @@ class GameGUI:
         w, h = screen.get_width(), screen.get_height()
 
         speaker, expression, text = self.solo_victory_dialogues[self.solo_victory_idx]
-        self.draw_character(speaker, expression)
+        self.draw_character(speaker, expression, y_offset=4, x_offset=-45)
 
         is_phanes_speaker = (speaker == "Phanes")
         if is_phanes_speaker:
@@ -937,11 +937,11 @@ class GameGUI:
         if self.solo_victory_idx >= len(self.solo_victory_dialogues):
             self.state = "SOLO"
 
-    def draw_character(self, name, expression):
+    def draw_character(self, name, expression, y_offset=0, x_offset=0):
         w, h = screen.get_width(), screen.get_height()
         is_phanes = (name == "Phanes")
-        x_pos = 150 if is_phanes else w - 400
-        y_pos = 150
+        x_pos = (150 if is_phanes else w - 400) + x_offset
+        y_pos = 150 + y_offset
         
         sprite_dict = phanes_sprites if is_phanes else tsaritsa_sprites
         img = sprite_dict.get(expression)
