@@ -12,10 +12,10 @@ Proyek ini dibuat untuk memenuhi Tugas Besar mata kuliah **Pengantar Kecerdasan 
 | No. | Nama | NIM |
 |---|---|---|
 | 1 | Ghithrif Asyraf | 11251008 |
-| 2 | Dzaky Icksan Kastara | 11251070 |
-| 3 | Abdul Mutalif | 11251038 |
-| 4 | Edwin Kurniawan Eka Julianda | 11251082 |
-| 5 | Kenzo Faeyza Xavier | 11251058 |
+| 2 | Abdul Mutalif | 11251038 |
+| 3 | Kenzo Faeyza Xavier | 11251058 |
+| 4 | Dzaky Icksan Kastara | 11251070 |
+| 5 | Edwin Kurniawan Eka Julianda | 11251082 |
 
 ---
 
@@ -384,10 +384,10 @@ Melalui proyek ini, diharapkan mahasiswa dapat:
 Developed by **Kelompok B1 – Pengantar Kecerdasan Artifisial**
 
 - Ghithrif Asyraf
-- Dzaky Icksan Kastara
 - Abdul Mutalif
-- Edwin Kurniawan Eka Julianda
 - Kenzo Faeyza Xavier
+- Dzaky Icksan Kastara
+- Edwin Kurniawan Eka Julianda
 
 ---
 
