@@ -657,7 +657,7 @@ class GameGUI:
             ("Tsaritsa", "Hold_Spear", ""),
             ("Phanes", "Analisis", "(Saya bisa merasakan kekuatan yang dimiliki senjata itu.)"),
             ("Phanes", "Analisis", "(Jadi dia mengunakan bagian-bagian Descender Ke-3 untuk mengamplifikasi kekuatan yang bisa dikeluarkan..)"),
-            ("Phanes", "Menanya", "Dan kamu pikir kekuatan itu cupuk untuk mengalahkan ku?"),
+            ("Phanes", "Menanya", "Dan kamu pikir kekuatan itu cukup untuk mengalahkan ku?"),
             ("Tsaritsa", "Hold_Spear", "Aku tidak hanya yakin-"),
             ("Tsaritsa", "Point_Spear", "Tapi jamin ini lebih dari cukup."),
             ("Phanes", "Terhibur", "heh"),
